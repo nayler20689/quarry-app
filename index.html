@@ -108,6 +108,7 @@
                         <td>
                             <select class="item-name">
                                 <option value="بحص صب">بحص صب</option>
+                                <option value="جماش">جماش</option>
                                 <option value="خليط">خليط</option>
                                 <option value="رمل صب">رمل صب</option>
                                 <option value="زرادة عفاس">زرادة عفاس</option>
@@ -388,5 +389,132 @@
     </div>
 
     <script src="app.js"></script>
+
+    <!-- وضع عرض الأرشيف الكامل فقط عند تفعيل ?mode=archive_only أو window.ARCHIVE_ONLY_MODE = true -->
+   <!-- إظهار الأرشيف الكامل فقط عند الفتح مع زر للعودة لواجهة التطبيق الكاملة -->
+    <script>
+    (function setupArchiveOnlyWithReturnButton() {
+        window.__userExitedArchiveMode = false;
+
+        const style = document.createElement('style');
+        style.id = 'archiveOnlyModeStyle';
+        style.textContent = `
+            body.archive-only-mode .main-screen > header,
+            body.archive-only-mode .main-screen > div[style*="background: #fdf5e6"],
+            body.archive-only-mode .main-screen > .tabs-header,
+            body.archive-only-mode .tab-content:not(#tabArchive) {
+                display: none !important;
+            }
+            body.archive-only-mode .main-screen {
+                max-width: 98% !important;
+                width: 98% !important;
+                margin: 12px auto !important;
+            }
+            body.archive-only-mode #tabArchive {
+                display: block !important;
+            }
+            #btnReturnToFullApp {
+                background: #2c3e50;
+                color: #fff;
+                border: none;
+                padding: 8px 14px;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: bold;
+            }
+            #btnReturnToFullApp:hover {
+                background: #1a252f;
+            }
+            @media print {
+                #btnReturnToFullApp {
+                    display: none !important;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        window.returnToFullAppView = function() {
+            window.__userExitedArchiveMode = true;
+            document.body.classList.remove('archive-only-mode');
+            const mainScreen = document.querySelector('.main-screen');
+            if (mainScreen) {
+                mainScreen.style.maxWidth = '';
+                mainScreen.style.width = '';
+                mainScreen.style.margin = '';
+            }
+            if (typeof window.switchTab === 'function') {
+                window.switchTab('sales');
+            }
+        };
+
+        window.openArchiveOnlyView = function() {
+            if (window.__userExitedArchiveMode) return;
+            document.body.classList.add('archive-only-mode');
+            const mainScreen = document.querySelector('.main-screen');
+            if (mainScreen) {
+                mainScreen.style.maxWidth = '98%';
+                mainScreen.style.width = '98%';
+                mainScreen.style.margin = '12px auto';
+            }
+        };
+
+        function injectArchiveHeaderBar() {
+            const tabArchive = document.getElementById('tabArchive');
+            if (!tabArchive) return;
+
+            const oldHeading = tabArchive.querySelector('h3');
+            let headerBar = document.getElementById('archiveTopBar');
+            if (!headerBar) {
+                headerBar = document.createElement('div');
+                headerBar.id = 'archiveTopBar';
+                headerBar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;';
+
+                const titleEl = document.createElement('h3');
+                titleEl.style.margin = '0';
+                titleEl.innerText = oldHeading ? oldHeading.innerText : 'أرشيف الفواتير المسجلة';
+
+                const returnBtn = document.createElement('button');
+                returnBtn.type = 'button';
+                returnBtn.id = 'btnReturnToFullApp';
+                returnBtn.innerText = '↩️ العودة إلى التطبيق';
+                returnBtn.onclick = function() {
+                    window.returnToFullAppView();
+                };
+
+                headerBar.appendChild(titleEl);
+                headerBar.appendChild(returnBtn);
+
+                if (oldHeading) {
+                    oldHeading.replaceWith(headerBar);
+                } else {
+                    tabArchive.prepend(headerBar);
+                }
+            }
+
+            const archiveTabBtn = document.querySelector('.tab-btn[onclick*="archive"]');
+            if (archiveTabBtn) {
+                archiveTabBtn.addEventListener('click', function() {
+                    window.__userExitedArchiveMode = false;
+                    window.openArchiveOnlyView();
+                });
+            }
+        }
+
+        function initView() {
+            injectArchiveHeaderBar();
+            window.openArchiveOnlyView();
+            if (typeof window.switchTab === 'function') {
+                window.switchTab('archive');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initView);
+        } else {
+            initView();
+        }
+    })();
+    </script>
 </body>
 </html>
