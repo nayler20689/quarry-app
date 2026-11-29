@@ -63,6 +63,7 @@
             <button class="tab-btn" onclick="switchTab('expenses')">الواردات (المصاريف)</button>
             <button class="tab-btn" onclick="switchTab('debts')">كشف الحساب والديون</button>
             <button class="tab-btn" onclick="switchTab('cashflow')">حركة الصندوق اليومية</button>
+            <button class="tab-btn" onclick="switchTab('generalMovement')">الحركة العامة</button>
             <button class="tab-btn" onclick="switchTab('materials')">إحصاء المواد المباعة</button>
             <button class="tab-btn" onclick="switchTab('archive')">الأرشيف الكامل</button>
 <button class="tab-btn" onclick="switchTab('chat')" style="position: relative;">
@@ -244,6 +245,27 @@
             </div>
         </div>
 
+        <!-- قسم الحركة العامة التراكمية -->
+        <div id="tabGeneralMovement" class="tab-content">
+            <h3>الحركة العامة التراكمية (منذ بدء التشغيل)</h3>
+            <p style="color: #666; font-size: 13px;">تجميع مستمر للمبيعات من أول يوم لتشغيل البرنامج وإلى ما لا نهاية دون تصفير يومي.</p>
+
+            <div class="box-grid">
+                <div class="cash-card">
+                    <h4>إجمالي المبيعات العامة ($)</h4>
+                    <div class="val" id="genTotalSalesVal" style="color: #27ae60;">0.00 $</div>
+                </div>
+                <div class="cash-card">
+                    <h4>مبيعات النقد التراكمية ($)</h4>
+                    <div class="val" id="genCashSalesVal" style="color: #2980b9;">0.00 $</div>
+                </div>
+                <div class="cash-card">
+                    <h4>مبيعات الدين (الآجل) التراكمية ($)</h4>
+                    <div class="val" id="genCreditSalesVal" style="color: #e67e22;">0.00 $</div>
+                </div>
+            </div>
+        </div>
+
        <!-- 5. قسم إحصاء المواد المباعة التراكمي واليومي والفترة -->
 <div id="tabMaterials" class="tab-content">
     <h3>إحصاء الكميات والمواد المباعة التراكمية واليومية</h3>
@@ -391,7 +413,7 @@
     <script src="app.js"></script>
 
     <!-- وضع عرض الأرشيف الكامل فقط عند تفعيل ?mode=archive_only أو window.ARCHIVE_ONLY_MODE = true -->
-   <!-- إظهار الأرشيف الكامل فقط عند الفتح مع زر للعودة لواجهة التطبيق الكاملة -->
+    <!-- إظهار الأرشيف الكامل فقط عند الفتح مع زر للعودة لواجهة التطبيق الكاملة -->
     <script>
     (function setupArchiveOnlyWithReturnButton() {
         window.__userExitedArchiveMode = false;
@@ -427,12 +449,25 @@
                 background: #1a252f;
             }
             @media print {
-                #btnReturnToFullApp {
+                #btnReturnToFullApp,
+                #floatingReturnToFullApp {
                     display: none !important;
                 }
             }
         `;
         document.head.appendChild(style);
+
+        window.syncFloatingReturnButton = function() {
+            const btn = document.getElementById('floatingReturnToFullApp');
+            if (!btn) return;
+            const archiveTab = document.getElementById('tabArchive');
+            const isArchiveVisible = archiveTab && (
+                archiveTab.classList.contains('active') ||
+                document.body.classList.contains('archive-only-mode') ||
+                (window.getComputedStyle(archiveTab).display !== 'none' && archiveTab.offsetParent !== null)
+            );
+            btn.style.display = isArchiveVisible ? 'inline-flex' : 'none';
+        };
 
         window.returnToFullAppView = function() {
             window.__userExitedArchiveMode = true;
@@ -446,10 +481,14 @@
             if (typeof window.switchTab === 'function') {
                 window.switchTab('sales');
             }
+            window.syncFloatingReturnButton();
         };
 
         window.openArchiveOnlyView = function() {
-            if (window.__userExitedArchiveMode) return;
+            if (window.__userExitedArchiveMode) {
+                window.syncFloatingReturnButton();
+                return;
+            }
             document.body.classList.add('archive-only-mode');
             const mainScreen = document.querySelector('.main-screen');
             if (mainScreen) {
@@ -457,11 +496,26 @@
                 mainScreen.style.width = '98%';
                 mainScreen.style.margin = '12px auto';
             }
+            window.syncFloatingReturnButton();
         };
 
         function injectArchiveHeaderBar() {
             const tabArchive = document.getElementById('tabArchive');
             if (!tabArchive) return;
+
+            let floatingReturnBtn = document.getElementById('floatingReturnToFullApp');
+            if (!floatingReturnBtn) {
+                floatingReturnBtn = document.createElement('button');
+                floatingReturnBtn.type = 'button';
+                floatingReturnBtn.id = 'floatingReturnToFullApp';
+                floatingReturnBtn.className = 'floating-back-btn';
+                floatingReturnBtn.innerText = '↩ العودة إلى التطبيق';
+                floatingReturnBtn.style.display = 'none';
+                floatingReturnBtn.onclick = function () {
+                    window.returnToFullAppView();
+                };
+                document.body.appendChild(floatingReturnBtn);
+            }
 
             const oldHeading = tabArchive.querySelector('h3');
             let headerBar = document.getElementById('archiveTopBar');
@@ -493,12 +547,16 @@
             }
 
             const archiveTabBtn = document.querySelector('.tab-btn[onclick*="archive"]');
-            if (archiveTabBtn) {
+            if (archiveTabBtn && !archiveTabBtn.__archiveHooked) {
+                archiveTabBtn.__archiveHooked = true;
                 archiveTabBtn.addEventListener('click', function() {
                     window.__userExitedArchiveMode = false;
                     window.openArchiveOnlyView();
+                    setTimeout(window.syncFloatingReturnButton, 50);
                 });
             }
+
+            window.syncFloatingReturnButton();
         }
 
         function initView() {
@@ -507,12 +565,156 @@
             if (typeof window.switchTab === 'function') {
                 window.switchTab('archive');
             }
+            setTimeout(window.syncFloatingReturnButton, 80);
         }
 
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initView);
         } else {
             initView();
+        }
+    })();
+    </script>
+
+    <!-- التحقق الذكي من اسم الزبون / الشركة (موافق / لست موافق للأسماء الجديدة فقط) -->
+    <script>
+    (function setupCustomerNameConfirmation() {
+        const customerInput = document.getElementById('customerName');
+        const saveBtn = document.getElementById('btnSaveAndPrint');
+        if (!customerInput) return;
+
+        let confirmedNewName = '';
+        let pendingName = '';
+
+        const promptBox = document.createElement('div');
+        promptBox.id = 'newCustomerConfirmBox';
+        promptBox.style.cssText = 'display:none; margin-top:8px; padding:10px 12px; background:#fff8e7; border:1px solid #e67e22; border-radius:6px; font-size:13px;';
+        promptBox.innerHTML = `
+            <div id="newCustomerConfirmText" style="margin-bottom:8px; font-weight:bold; color:#7a4f01;"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btnConfirmNewCustomer" style="background:#27ae60; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-weight:bold;">موافق</button>
+                <button type="button" id="btnRejectNewCustomer" style="background:#c0392b; color:#fff; border:none; padding:6px 14px; border-radius:4px; cursor:pointer; font-weight:bold;">لست موافق</button>
+            </div>
+        `;
+        customerInput.parentNode.appendChild(promptBox);
+
+        function normalizeName(name) {
+            return (name || '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .replace(/ة/g, 'ه')
+                .toLowerCase();
+        }
+
+        function getExistingCustomerNames() {
+            const set = new Set();
+
+            if (Array.isArray(window.latestArchiveInvoicesCache)) {
+                window.latestArchiveInvoicesCache.forEach(inv => {
+                    if (inv && inv.customerName) {
+                        set.add(normalizeName(inv.customerName));
+                    }
+                });
+            }
+
+            document.querySelectorAll('#debtsListTable td, #repaidDebtsListTable td, #fullArchiveList td, #recentReceiptsList div').forEach(el => {
+                const txt = (el.textContent || '').trim();
+                if (txt && txt.length <= 60 && !/^\$?\d+(\.\d+)?$/.test(txt)) {
+                    set.add(normalizeName(txt));
+                }
+            });
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                try {
+                    const raw = localStorage.getItem(k);
+                    if (!raw || (!raw.includes('{') && !raw.includes('['))) continue;
+                    const parsed = JSON.parse(raw);
+                    const list = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
+                    list.forEach(item => {
+                        if (item && typeof item === 'object') {
+                            const n = item.customerName || item.customer || item.companyName || item.name;
+                            if (typeof n === 'string' && n.trim()) set.add(normalizeName(n));
+                        }
+                    });
+                } catch (e) {}
+            }
+
+            return set;
+        }
+
+        function hideConfirmBox() {
+            promptBox.style.display = 'none';
+            pendingName = '';
+        }
+
+        function checkCustomerName() {
+            const rawVal = customerInput.value.trim();
+            if (!rawVal) {
+                hideConfirmBox();
+                return true;
+            }
+
+            const normVal = normalizeName(rawVal);
+            if (confirmedNewName && normalizeName(confirmedNewName) === normVal) {
+                hideConfirmBox();
+                return true;
+            }
+
+            const existing = getExistingCustomerNames();
+            if (existing.has(normVal)) {
+                hideConfirmBox();
+                return true;
+            }
+
+            pendingName = rawVal;
+            document.getElementById('newCustomerConfirmText').textContent =
+                `الاسم "${rawVal}" غير مسجل مسبقاً. هل أنت موافق على تسجيله كاسم جديد؟`;
+            promptBox.style.display = 'block';
+            return false;
+        }
+
+        customerInput.addEventListener('blur', function() {
+            setTimeout(checkCustomerName, 120);
+        });
+
+        customerInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                checkCustomerName();
+            }
+        });
+
+        customerInput.addEventListener('input', function() {
+            if (confirmedNewName && normalizeName(customerInput.value) !== normalizeName(confirmedNewName)) {
+                confirmedNewName = '';
+            }
+            if (!customerInput.value.trim()) {
+                hideConfirmBox();
+            }
+        });
+
+        document.getElementById('btnConfirmNewCustomer').addEventListener('click', function() {
+            confirmedNewName = pendingName || customerInput.value.trim();
+            customerInput.value = confirmedNewName;
+            hideConfirmBox();
+        });
+
+        document.getElementById('btnRejectNewCustomer').addEventListener('click', function() {
+            hideConfirmBox();
+            customerInput.value = '';
+            customerInput.focus();
+        });
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', function(e) {
+                if (!checkCustomerName()) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    customerInput.focus();
+                }
+            }, true);
         }
     })();
     </script>
