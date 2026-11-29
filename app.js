@@ -222,6 +222,7 @@ if (btnAddRowEl) {
             <td>
                 <select class="item-name">
                     <option value="بحص صب">بحص صب</option>
+                    <option value="جماش">جماش</option>
                     <option value="خليط">خليط</option>
                     <option value="رمل صب">رمل صب</option>
                     <option value="زرادة عفاس">زرادة عفاس</option>
@@ -1763,7 +1764,7 @@ window.saveEditedInvoice = async function(docOrLocalId) {
     loadDailyMaterialsStats();
 };
 
-// دالة جلب الأرشيف وترتيبه تصاعدياً مع فلترة حسب مقلع المحاسب الحالي
+// دالة جلب الأرشيف وترتيبه تصاعدياً من أول فاتورة إلى آخر فاتورة مع فصل المواد عن الكمية
 function loadInvoices() {
     const archiveContainer = document.getElementById('fullArchiveList');
     const myQuarryName = localStorage.getItem('savedQuarryName') || '';
@@ -1793,9 +1794,15 @@ function loadInvoices() {
             localStorage.removeItem('lastQueueDate');
         }
 
+        // ترتيب الفواتير من أول فاتورة إلى آخر فاتورة حسب وقت الحفظ الفعلي ثم رقم الدور
         invoicesList.sort((a, b) => {
-            let numA = Number(a.queueNumber || (a.turnNumber ? a.turnNumber.replace(/\D/g, '') : 1));
-            let numB = Number(b.queueNumber || (b.turnNumber ? b.turnNumber.replace(/\D/g, '') : 1));
+            const timeA = Number(a.timestamp || 0);
+            const timeB = Number(b.timestamp || 0);
+            if (timeA !== timeB) {
+                return timeA - timeB;
+            }
+            const numA = Number(a.queueNumber || (a.turnNumber ? String(a.turnNumber).replace(/\D/g, '') : 1));
+            const numB = Number(b.queueNumber || (b.turnNumber ? String(b.turnNumber).replace(/\D/g, '') : 1));
             return numA - numB;
         });
 
@@ -1807,27 +1814,34 @@ function loadInvoices() {
     <table class="items-table" style="width: 100%; margin-top: 10px; border-collapse: collapse;">
         <thead>
             <tr style="background: #8B5A2B; color: white;">
-                <th style="padding: 10px; border: 1px solid #ddd; width: 14%;">المقلع</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 9%;">رقم الدور</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 12%;">المقلع</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 8%;">رقم الدور</th>
                 <th style="padding: 10px; border: 1px solid #ddd; width: 10%;">التاريخ</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 14%;">اسم الزبون</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 13%;">اسم الزبون</th>
                 <th style="padding: 10px; border: 1px solid #ddd; width: 9%;">السائق</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 18%;">المواد والكميات</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 10%;">الإجمالي ($)</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 9%;">حالة الدفع</th>
-                <th style="padding: 10px; border: 1px solid #ddd; width: 13%;">إجراء</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 14%;">المواد</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 11%;">الكمية</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 9%;">الإجمالي ($)</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 7%;">حالة الدفع</th>
+                <th style="padding: 10px; border: 1px solid #ddd; width: 7%;">إجراء</th>
             </tr>
         </thead>
         <tbody>
 `;
 
             invoicesList.forEach(inv => {
-                let itemsSummary = '';
-                if (inv.items && Array.isArray(inv.items)) {
-                    inv.items.forEach(it => {
-                        itemsSummary += `<div>${it.name || ''}: ${it.qty || 0}م3 × $${it.price || 0}</div>`;
-                    });
+                let materialsHtml = '---';
+                let quantitiesHtml = '---';
+
+                if (inv.items && Array.isArray(inv.items) && inv.items.length > 0) {
+                    materialsHtml = inv.items
+                        .map(it => `<div><b>${it.name || '---'}</b> <span style="color:#666; font-size:11px;">($${Number(it.price || 0)})</span></div>`)
+                        .join('');
+                    quantitiesHtml = inv.items
+                        .map(it => `<div><b>${Number(it.qty || 0)}</b> م3</div>`)
+                        .join('');
                 }
+
                 const pendingBadge = inv._isOfflinePending ? `<div style="font-size:10px; color:#d35400;">⏳ بانتظار المزامنة</div>` : '';
                 const safeEditId = String(inv.firebaseId || inv.localId || '').replace(/'/g, "\\'");
 
@@ -1838,7 +1852,8 @@ function loadInvoices() {
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${inv.date || '---'}</td>
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center;"><b>${inv.customerName || '---'}</b></td>
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${inv.carNumber || '---'}</td>
-                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${itemsSummary}</td>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${materialsHtml}</td>
+                        <td style="padding: 10px; border: 1px solid #ddd; text-align: center; color:#2980b9;">${quantitiesHtml}</td>
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center;"><b>$${Number(inv.grandTotal || 0).toFixed(2)}</b></td>
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center; color:${inv.paymentStatus === 'دين' ? 'red' : 'green'}; font-weight:bold;">${inv.paymentStatus || '---'}</td>
                         <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">
@@ -1853,12 +1868,12 @@ function loadInvoices() {
 
             html += `</tbody></table>`;
             archiveContainer.innerHTML = html;
+            if (typeof window.openArchiveOnlyView === 'function') {
+                window.openArchiveOnlyView();
+            }
         }
-    }).catch((error) => {
-        console.error("خطأ في جلب الأرشيف: ", error);
     });
 }
-
 window.deleteInvoice = function(firebaseId) {
     if (!firebaseId) return;
 
@@ -2026,6 +2041,7 @@ function resetForm() {
             <td>
                 <select class="item-name">
                     <option value="بحص صب">بحص صب</option>
+                    <option value="جماش">جماش</option>
                     <option value="خليط">خليط</option>
                     <option value="رمل صب">رمل صب</option>
                     <option value="زرادة عفاس">زرادة عفاس</option>
