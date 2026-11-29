@@ -287,3 +287,27 @@ header {
         background: white !important;
     }
 }
+/* === تنسيقات عرض الشاشة الكاملة (خارج @media print) === */
+.container,
+.main-container,
+.app-container,
+.page-wrapper {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  border-radius: 0;
+}
+
+.tabs,
+.nav-tabs,
+.tabs-container {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px;
+  width: 100%;
+}
+
+table {
+  width: 100% !important;
+}
