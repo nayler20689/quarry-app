@@ -165,50 +165,69 @@ window.addEventListener('online', () => {
 window.addEventListener('offline', () => {
     updateOfflineSyncIndicator();
 });
-
 // التبديل بين التبويبات
 window.switchTab = function(tabName) {
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    const tabMap = {
+        sales: 'tabSales',
+        expenses: 'tabExpenses',
+        debts: 'tabDebts',
+        cashflow: 'tabCashflow',
+        generalMovement: 'tabGeneralMovement',
+        materials: 'tabMaterials',
+        archive: 'tabArchive',
+        chat: 'tabChat'
+    };
 
-    const btns = document.querySelectorAll('.tab-btn');
-    if (tabName === 'sales') {
-        if (btns[0]) btns[0].classList.add('active');
-        const el = document.getElementById('tabSales');
-        if (el) el.classList.add('active');
-    } else if (tabName === 'expenses') {
-        if (btns[1]) btns[1].classList.add('active');
-        const el = document.getElementById('tabExpenses');
-        if (el) el.classList.add('active');
-        loadExpensesTable();
+    const targetId = tabMap[tabName] || 'tabSales';
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.remove('active');
+        content.style.display = 'none';
+    });
+
+    const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(btn => {
+        const oc = btn.getAttribute('onclick') || '';
+        return oc.includes(`'${tabName}'`) || oc.includes(`"${tabName}"`);
+    });
+    if (activeBtn) {
+        activeBtn.classList.add('active');
+    }
+
+    const activeContent = document.getElementById(targetId);
+    if (activeContent) {
+        activeContent.classList.add('active');
+        activeContent.style.display = 'block';
+    }
+
+    if (tabName === 'expenses') {
+        if (typeof loadExpensesTable === 'function') loadExpensesTable();
     } else if (tabName === 'debts') {
-        if (btns[2]) btns[2].classList.add('active');
-        const el = document.getElementById('tabDebts');
-        if (el) el.classList.add('active');
-        loadDebtsTable();
+        if (typeof loadDebtsTable === 'function') loadDebtsTable();
     } else if (tabName === 'cashflow') {
-        if (btns[3]) btns[3].classList.add('active');
-        const el = document.getElementById('tabCashflow');
-        if (el) el.classList.add('active');
-        if (document.getElementById('cashDateFilter')) {
-            document.getElementById('cashDateFilter').valueAsDate = new Date();
+        const cashDateEl = document.getElementById('cashDateFilter');
+        if (cashDateEl && !cashDateEl.value) {
+            cashDateEl.valueAsDate = new Date();
         }
-        calculateCashflow();
+        if (typeof calculateCashflow === 'function') calculateCashflow();
+    } else if (tabName === 'generalMovement') {
+        if (typeof loadGeneralMovementStats === 'function') loadGeneralMovementStats();
     } else if (tabName === 'materials') {
-        if (btns[4]) btns[4].classList.add('active');
-        const el = document.getElementById('tabMaterials');
-        if (el) el.classList.add('active');
-        loadInvoices();
+        const dateInput = document.getElementById('dailyMaterialsDateFilter');
+        if (dateInput && !dateInput.value) {
+            dateInput.valueAsDate = new Date();
+        }
+        if (typeof loadInvoices === 'function') loadInvoices();
+        if (typeof loadDailyMaterialsStats === 'function') loadDailyMaterialsStats();
+        if (typeof loadComprehensiveMaterialsStats === 'function') loadComprehensiveMaterialsStats();
     } else if (tabName === 'archive') {
-        if (btns[5]) btns[5].classList.add('active');
-        const el = document.getElementById('tabArchive');
-        if (el) el.classList.add('active');
-        loadInvoices();
+        if (typeof loadInvoices === 'function') loadInvoices();
     } else if (tabName === 'chat') {
-        if (btns[6]) btns[6].classList.add('active');
-        const el = document.getElementById('tabChat');
-        if (el) el.classList.add('active');
-        loadChatMessages();
+        if (typeof loadChatMessages === 'function') loadChatMessages();
+    }
+
+    if (typeof window.syncFloatingReturnButton === 'function') {
+        setTimeout(window.syncFloatingReturnButton, 50);
     }
 };
 
@@ -2370,7 +2389,63 @@ window.switchTab = function(tabName) {
         loadComprehensiveMaterialsStats();
     }
 };
+if (tabName === 'generalMovement') {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    const gmBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.getAttribute('onclick')?.includes('generalMovement'));
+    if (gmBtn) gmBtn.classList.add('active');
+    const gmTab = document.getElementById('tabGeneralMovement');
+    if (gmTab) gmTab.classList.add('active');
+    loadGeneralMovementStats();
+}
+function loadGeneralMovementStats() {
+    const totalEl = document.getElementById('genTotalSalesVal');
+    const cashEl = document.getElementById('genCashSalesVal');
+    const creditEl = document.getElementById('genCreditSalesVal');
+    if (!totalEl && !cashEl && !creditEl) return;
 
+    const currentQuarry = (localStorage.getItem('savedQuarryName') || document.getElementById('quarryName')?.value || '').trim();
+
+    invoicesCollection.get().then((querySnapshot) => {
+        let totalSales = 0;
+        let cashSales = 0;
+        let creditSales = 0;
+        const seenIds = new Set();
+
+        const accumulateInvoice = (inv) => {
+            if (!inv) return;
+            if (currentQuarry && inv.quarryName && inv.quarryName !== currentQuarry) return;
+            const amount = Number(inv.grandTotal || 0);
+            totalSales += amount;
+            if (inv.paymentStatus === 'دين') {
+                creditSales += amount;
+            } else {
+                cashSales += amount;
+            }
+        };
+
+        querySnapshot.forEach((doc) => {
+            const inv = doc.data();
+            seenIds.add(doc.id);
+            if (inv.localId) seenIds.add(inv.localId);
+            accumulateInvoice(inv);
+        });
+
+        if (typeof getPendingItemsByType === 'function') {
+            getPendingItemsByType('invoice', currentQuarry).forEach((inv) => {
+                if (!seenIds.has(inv._localId)) {
+                    accumulateInvoice(inv);
+                }
+            });
+        }
+
+        if (totalEl) totalEl.innerText = `$${totalSales.toFixed(2)}`;
+        if (cashEl) cashEl.innerText = `$${cashSales.toFixed(2)}`;
+        if (creditEl) creditEl.innerText = `$${creditSales.toFixed(2)}`;
+    }).catch((err) => {
+        console.error("خطأ في حساب الحركة العامة:", err);
+    });
+}
 // حفظ وتثبيت هوية المقلع الكاملة (محلياً + سحابياً لصفحة المشرف العام)
 async function saveQuarryNameSetting() {
     const nameVal = document.getElementById('quarryName').value.trim();
