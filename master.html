@@ -202,27 +202,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- سجل الفواتير -->
-        <div class="tab-content active" style="display: block; margin-top: 30px;">
-            <h3>سجل الفواتير المسجلة</h3>
-            <table class="items-table" style="margin-top: 10px;">
-                <thead>
-                    <tr>
-                        <th>المقلع</th>
-                        <th>رقم الدور</th>
-                        <th>التاريخ</th>
-                        <th>الزبون</th>
-                        <th>السائق</th>
-                        <th>الإجمالي ($)</th>
-                        <th>حالة الدفع</th>
-                    </tr>
-                </thead>
-                <tbody id="masterTableBody">
-                    <tr><td colspan="7" style="text-align:center; padding:15px;">جاري التحميل...</td></tr>
-                </tbody>
-            </table>
-        </div>
     </div>
 
     <!-- نافذة منبثقة لعرض أرشيف المقلع المحدد -->
@@ -350,36 +329,9 @@
         }
 
         function updateMasterDashboard() {
-            renderTable(globalInvoices);
             calculateStats(globalInvoices, globalExpenses);
             renderQuarriesTable(globalInvoices, globalExpenses, globalQuarries);
             renderChart(globalInvoices);
-        }
-
-        function renderTable(invoices) {
-            const tbody = document.getElementById('masterTableBody');
-            tbody.innerHTML = '';
-
-            if (invoices.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:15px;">لا توجد عمليات مسجلة حتى الآن في السحابة.</td></tr>';
-                return;
-            }
-
-            invoices.slice().reverse().forEach(row => {
-                const qName = row.quarryName || 'مقلع غير مسمى';
-                const amount = Number(row.grandTotal || 0);
-                tbody.innerHTML += `
-                    <tr>
-                        <td><b style="color:#8B5A2B;">${qName}</b></td>
-                        <td><b>#${row.turnNumber || row.queueNumber || 1}</b></td>
-                        <td>${row.date || '---'}</td>
-                        <td><b>${row.customerName || '---'}</b></td>
-                        <td>${row.carNumber || '---'}</td>
-                        <td><b>$${amount.toFixed(2)}</b></td>
-                        <td style="color:${row.paymentStatus === 'دين' ? 'red' : 'green'}; font-weight:bold;">${row.paymentStatus || '---'}</td>
-                    </tr>
-                `;
-            });
         }
 
         function calculateStats(invoices, expenses) {
