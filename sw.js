@@ -1,7 +1,8 @@
-const CACHE_NAME = 'quarry-app-v2';
+const CACHE_NAME = 'quarry-app-v3';
 const ASSETS = [
   './',
   './index.html',
+  './master.html',
   './style.css',
   './app.js',
   './assets/logo.png'
