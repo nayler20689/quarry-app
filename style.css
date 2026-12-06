@@ -258,6 +258,16 @@ header {
         background: white !important;
     }
 
+    /* إظهار اسم المقلع بوضوح وسواد كامل على الورق الحراري */
+    #pQuarryHeader,
+    #pQuarryHeader * {
+        color: #000000 !important;
+        -webkit-text-fill-color: #000000 !important;
+        opacity: 1 !important;
+        font-weight: 800 !important;
+        font-size: 15px !important;
+    }
+
     /* 3. الحفاظ على تنسيق الجداول داخل الوصل كما هي */
     .excel-receipt-table {
         display: table !important;
